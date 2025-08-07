@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaaS指標インタラクティブ・ディープダイブ | MRR & NRR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Harmony -->
+    <!-- Application Structure Plan: The application is structured as a thematic, interactive learning journey in four parts, designed to deepen understanding beyond the source report's linear format. 1. '概要' for a high-level conceptual comparison. 2. 'MRR成長エンジン分析' for interactive decomposition of MRR changes via a waterfall chart and sliders. 3. 'NRR健全性診断' to explore NRR/GRR dynamics and the power of negative churn. 4. '戦略的応用ダッシュボード' to connect these metrics to higher-level concepts like the Growth Flywheel, LTV/CAC, and Quick Ratio through interactive diagrams and calculators. This task-oriented, "learn-by-doing" approach was chosen to make abstract concepts tangible and empower users to apply them strategically. -->
+    <!-- Visualization & Content Choices: 1. MRR Breakdown -> Goal: Deconstruct MRR change -> Viz: Interactive Waterfall Chart -> Interaction: Sliders for New, Expansion, Downgrade, Churn update the chart -> Justification: Clearly visualizes positive/negative contributions to growth -> Library: Chart.js. 2. NRR/GRR Dynamics -> Goal: Differentiate and assess retention quality -> Viz: Dual Dynamic Gauges & Text -> Interaction: Sliders affect NRR/GRR gauges, showing their relationship -> Justification: Highlights the critical difference between raw retention (GRR) and net growth (NRR) -> Method: HTML/CSS/JS. 3. Growth Flywheel -> Goal: Visualize the self-reinforcing loop -> Viz: HTML/CSS Diagram -> Interaction: Toggling NRR quality (High/Low) changes the flywheel's speed and visual state -> Justification: Provides a powerful metaphor for sustainable growth. 4. LTV/CAC & Quick Ratio -> Goal: Connect metrics to financial viability -> Viz: Interactive Calculators -> Interaction: User inputs drive real-time calculation -> Justification: Directly links operational metrics to business health -> Method: HTML/JS. All choices prioritize interactivity and clarity, using Canvas for charts and structured HTML/CSS for diagrams. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc; /* slate-50 */
+            color: #1e293b; /* slate-800 */
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+                max-height: 450px;
+            }
+        }
+        .nav-link {
+            transition: color 0.3s, border-bottom-color 0.3s;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #2563eb; /* blue-600 */
+            border-bottom-color: #2563eb;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #2563eb;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #2563eb;
+            cursor: pointer;
+            border-radius: 50%;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        .sticky-nav {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background-color: rgba(248, 250, 252, 0.85);
+            backdrop-filter: blur(12px);
+        }
+        .flywheel {
+            transition: transform 1s ease-in-out;
+        }
+        .flywheel-fast {
+            transform: rotate(1080deg);
+        }
+        .flywheel-slow {
+             transform: rotate(-90deg);
+        }
+        .tab {
+            cursor: pointer;
+            padding: 0.75rem 1rem;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .tab.active {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+            font-weight: 600;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="sticky-nav shadow-sm">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex-shrink-0">
+                    <h1 class="text-xl font-bold text-slate-700">SaaS指標ディープダイブ</h1>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#section-overview" class="nav-link px-3 py-2 text-sm font-medium text-slate-600 border-b-2 border-transparent">概要</a>
+                        <a href="#section-mrr" class="nav-link px-3 py-2 text-sm font-medium text-slate-600 border-b-2 border-transparent">MRR分析</a>
+                        <a href="#section-nrr" class="nav-link px-3 py-2 text-sm font-medium text-slate-600 border-b-2 border-transparent">NRR診断</a>
+                        <a href="#section-strategy" class="nav-link px-3 py-2 text-sm font-medium text-slate-600 border-b-2 border-transparent">戦略応用</a>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+
+        <section id="section-overview" class="mb-20 scroll-mt-24">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800">SaaS成長の二本の柱を習得する</h2>
+                <p class="mt-4 max-w-3xl mx-auto text-lg text-slate-600">MRR（成長の**量**）とNRR（成長の**質**）の関係性を理解し、データに基づいた意思決定能力を高めるためのインタラクティブ・プレイブックです。</p>
+            </div>
+            <div class="max-w-5xl mx-auto grid md:grid-cols-2 gap-8">
+                <div class="bg-white p-6 rounded-xl shadow-lg border border-slate-200 flex flex-col">
+                    <div class="flex items-center space-x-4 mb-4">
+                        <div class="bg-blue-100 p-3 rounded-full"><span class="text-2xl">🚀</span></div>
+                        <h3 class="text-xl font-bold text-blue-800">MRR: 事業の「成長エンジン」</h3>
+                    </div>
+                    <div class="flex-grow">
+                        <p class="text-slate-700 mb-4">MRRは事業の**規模**と**勢い**を測る、最も基本的な成長指標です。その本質は「予測可能な収益ベースライン」であり、予算策定や企業価値評価の根幹をなします。</p>
+                        <p class="text-slate-700">「我々はどれくらいの速さで成長しているか？」という問いに答え、事業の現在のパワーと市場獲得ペースを示します。しかし、その総額だけでは物語の半分しか語れません。</p>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-200">
+                        <h4 class="font-semibold text-slate-600 mb-2">算出の考え方</h4>
+                        <p class="text-sm text-slate-600">全ての顧客の月額課金額を単純に合計します。年間契約は12で割って月額に正規化します。重要なのは、その成長が4つの力の綱引きの結果であると理解することです：<strong class="text-green-600">新規＋拡大</strong> vs <strong class="text-red-600">縮小＋解約</strong>。</p>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-lg border border-slate-200 flex flex-col">
+                     <div class="flex items-center space-x-4 mb-4">
+                        <div class="bg-green-100 p-3 rounded-full"><span class="text-2xl">🧭</span></div>
+                        <h3 class="text-xl font-bold text-green-800">NRR: 事業の「羅針盤兼燃費計」</h3>
+                    </div>
+                    <div class="flex-grow">
+                        <p class="text-slate-700 mb-4">NRRは事業の**持続可能性**と**資本効率**を測る、より高度な指標です。既存顧客のみを対象とすることで、製品価値と顧客満足度の真のテストとなります。</p>
+                        <p class="text-slate-700">「我々の成長は健全で、自律的に加速できるか？」という問いに答えます。NRRが100%を超える「ネガティブチャーン」は、新規顧客ゼロでも事業が成長する究極の状態で、SaaSの聖杯とされます。</p>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-200">
+                        <h4 class="font-semibold text-slate-600 mb-2">算出の考え方</h4>
+                        <p class="text-sm text-slate-600">期間開始時点の顧客群が、期間終了時点で生み出す収益の変動率です。計算式は `(開始時MRR + 拡大 - 縮小 - 解約) / 開始時MRR` となり、既存顧客の成長力を示します。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="section-mrr" class="mb-20 scroll-mt-24">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800">MRR成長エンジン分析</h2>
+                <p class="mt-4 max-w-3xl mx-auto text-lg text-slate-600">MRRの総額だけを見ていては、その裏で何が起きているか分かりません。成長の質を診断するため、MRRの変動を4つのコア要素に分解します。下のスライダーを操作し、各要素がどう作用するかを体感してください。</p>
+                <div class="mt-4 inline-block bg-slate-100 text-slate-700 p-3 rounded-lg text-sm font-mono shadow-inner">
+                    Net New MRR = New + Expansion - Downgrade - Churn
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg border border-slate-200 p-6 md:p-8">
+                <div class="grid lg:grid-cols-2 gap-8 items-center">
+                    <div class="space-y-6">
+                        <div>
+                            <label for="mrr-start" class="font-bold text-slate-700 flex justify-between"><span>月初MRR</span><span id="mrr-start-value" class="text-blue-600 font-semibold"></span></label>
+                            <input id="mrr-start" type="range" min="500" max="2000" value="1000" class="slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <label for="mrr-new" class="font-bold text-slate-700 flex justify-between"><span>(+) New MRR (新規)</span><span id="mrr-new-value" class="text-green-600 font-semibold"></span></label>
+                            <input id="mrr-new" type="range" min="0" max="500" value="150" class="slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <label for="mrr-expansion" class="font-bold text-slate-700 flex justify-between"><span>(+) Expansion MRR (拡大)</span><span id="mrr-expansion-value" class="text-green-600 font-semibold"></span></label>
+                            <input id="mrr-expansion" type="range" min="0" max="300" value="50" class="slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <label for="mrr-downgrade" class="font-bold text-slate-700 flex justify-between"><span>(-) Downgrade MRR (縮小)</span><span id="mrr-downgrade-value" class="text-red-600 font-semibold"></span></label>
+                            <input id="mrr-downgrade" type="range" min="0" max="200" value="20" class="slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <label for="mrr-churn" class="font-bold text-slate-700 flex justify-between"><span>(-) Churn MRR (解約)</span><span id="mrr-churn-value" class="text-red-600 font-semibold"></span></label>
+                            <input id="mrr-churn" type="range" min="0" max="200" value="30" class="slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                    <div>
+                        <div class="chart-container">
+                            <canvas id="mrrChart"></canvas>
+                        </div>
+                        <div class="mt-4 text-center p-4 bg-slate-50 rounded-lg">
+                            <p class="text-slate-600">純新規MRR (Net New MRR)</p>
+                            <p id="net-new-mrr" class="font-bold text-3xl my-1"></p>
+                            <p class="text-slate-600 mt-2">月末MRR</p>
+                            <p id="ending-mrr" class="font-bold text-3xl text-blue-700"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="section-nrr" class="mb-20 scroll-mt-24">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800">NRR健全性診断</h2>
+                <p class="mt-4 max-w-3xl mx-auto text-lg text-slate-600">NRRは既存顧客基盤の成長力を測る最重要指標です。ここでは、Expansion（攻め）を含むNRRと、それを含まないGRR（守りの強さ）を並べて比較します。両者の差から、あなたのビジネスが顧客維持に成功した上で、さらに価値を拡大できているかが見えてきます。</p>
+                <div class="mt-4 inline-flex flex-col md:flex-row gap-4 bg-slate-100 text-slate-700 p-3 rounded-lg text-sm font-mono shadow-inner">
+                    <span>NRR = (開始MRR + 拡大 - 縮小 - 解約) / 開始MRR</span>
+                    <span class="hidden md:inline">|</span>
+                    <span>GRR = (開始MRR - 縮小 - 解約) / 開始MRR</span>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-lg border border-slate-200 p-6 md:p-8">
+                <div class="grid lg:grid-cols-2 gap-8 items-center">
+                    <div class="space-y-6">
+                        <div>
+                            <label class="font-bold text-slate-700 flex justify-between"><span>月初MRR (既存顧客)</span><span class="text-blue-600 font-semibold">¥10,000,000</span></label>
+                             <p class="text-sm text-slate-500">このシミュレーションでは月初MRRを1,000万円に固定します。</p>
+                        </div>
+                        <div>
+                            <label for="nrr-expansion" class="font-bold text-slate-700 flex justify-between"><span>(+) Expansion MRR (拡大)</span><span id="nrr-expansion-value" class="text-green-600 font-semibold"></span></label>
+                            <input id="nrr-expansion" type="range" min="0" max="200" value="100" class="slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <label for="nrr-downgrade" class="font-bold text-slate-700 flex justify-between"><span>(-) Downgrade MRR (縮小)</span><span id="nrr-downgrade-value" class="text-red-600 font-semibold"></span></label>
+                            <input id="nrr-downgrade" type="range" min="0" max="100" value="30" class="slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <label for="nrr-churn" class="font-bold text-slate-700 flex justify-between"><span>(-) Churn MRR (解約)</span><span id="nrr-churn-value" class="text-red-600 font-semibold"></span></label>
+                            <input id="nrr-churn" type="range" min="0" max="100" value="50" class="slider w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="text-center p-6 bg-slate-50 rounded-lg">
+                            <h4 class="font-bold text-lg text-green-700">NRR (売上維持率)</h4>
+                            <p class="text-sm text-slate-500">攻め+守り</p>
+                            <p id="nrr-result" class="font-bold text-5xl my-4"></p>
+                            <p id="nrr-comment" class="text-slate-600 h-12"></p>
+                        </div>
+                        <div class="text-center p-6 bg-slate-50 rounded-lg">
+                            <h4 class="font-bold text-lg text-orange-700">GRR (総収益維持率)</h4>
+                             <p class="text-sm text-slate-500">守りのみ</p>
+                            <p id="grr-result" class="font-bold text-5xl my-4"></p>
+                            <p id="grr-comment" class="text-slate-600 h-12"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="section-strategy" class="scroll-mt-24">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-bold text-slate-800">戦略的応用ダッシュボード</h2>
+                <p class="mt-4 max-w-3xl mx-auto text-lg text-slate-600">MRRとNRRが、より大きな事業戦略とどう結びつくかを探ります。成長のフライホイールを回し、ユニットエコノミクスの健全性を評価しましょう。</p>
+            </div>
+            <div class="border-b border-slate-200 mb-6">
+                <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                    <button class="tab active" data-tab="flywheel">成長のフライホイール</button>
+                    <button class="tab" data-tab="unit-economics">ユニットエコノミクス</button>
+                </nav>
+            </div>
+
+            <div id="tab-flywheel" class="tab-content active">
+                <div class="bg-white rounded-xl shadow-lg border border-slate-200 p-6 md:p-8">
+                    <div class="grid lg:grid-cols-2 gap-8 items-center">
+                        <div>
+                            <h3 class="text-xl font-bold text-slate-800 mb-2">持続的成長のフライホイール</h3>
+                            <p class="text-slate-600 mb-6">高いNRRは、事業成長の「弾み車」を回す原動力です。高いNRRは資本効率を高め、製品改善への再投資を可能にし、それが更なるNRR向上に繋がるという好循環を生み出します。下のボタンでNRRの質を切り替え、フライホイールの回転がどう変わるか見てみましょう。</p>
+                            <div class="flex space-x-4">
+                                <button id="flywheel-high-btn" class="w-full bg-green-500 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-green-600 transition">高いNRR (105%)</button>
+                                <button id="flywheel-low-btn" class="w-full bg-red-500 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-red-600 transition">低いNRR (95%)</button>
+                            </div>
+                             <p id="flywheel-comment" class="mt-4 text-center font-semibold text-lg"></p>
+                        </div>
+                        <div class="flex justify-center items-center h-64">
+                            <div id="flywheel-viz" class="relative w-56 h-56 flywheel">
+                                <div class="absolute inset-0 border-8 border-slate-300 rounded-full"></div>
+                                <div class="absolute inset-4 border-4 border-slate-400 rounded-full"></div>
+                                <div class="absolute top-1/2 left-0 w-full h-1 bg-slate-400 -translate-y-1/2"></div>
+                                <div class="absolute top-0 left-1/2 w-1 h-full bg-slate-400 -translate-x-1/2"></div>
+                                <div class="absolute top-1/2 left-1/2 w-8 h-8 bg-blue-600 rounded-full -translate-x-1/2 -translate-y-1/2"></div>
+                                <div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full bg-green-100 text-green-800 text-xs font-bold px-2 py-1 rounded">NRR向上</div>
+                                <div class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-full bg-blue-100 text-blue-800 text-xs font-bold px-2 py-1 rounded">製品改善</div>
+                                <div class="absolute top-1/2 right-0 translate-x-full -translate-y-1/2 bg-purple-100 text-purple-800 text-xs font-bold px-2 py-1 rounded">MRR再投資</div>
+                                <div class="absolute top-1/2 left-0 -translate-x-full -translate-y-1/2 bg-yellow-100 text-yellow-800 text-xs font-bold px-2 py-1 rounded">資本効率UP</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-unit-economics" class="tab-content">
+                 <div class="bg-white rounded-xl shadow-lg border border-slate-200 p-6 md:p-8">
+                    <h3 class="text-xl font-bold text-slate-800 mb-4">ユニットエコノミクス健全性チェッカー</h3>
+                    <p class="text-slate-600 mb-6">事業の持続可能性は、顧客一人あたりの採算性（ユニットエコノミクス）にかかっています。LTV/CAC比率（顧客生涯価値÷顧客獲得コスト）とSaaS Quick Ratioを計算し、事業の財務的健全性を評価しましょう。</p>
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <div class="bg-slate-50 p-6 rounded-lg">
+                            <h4 class="font-semibold text-lg mb-4">LTV / CAC 比率</h4>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="font-medium text-slate-700">顧客生涯価値 (LTV)</label>
+                                    <input id="ltv-input" type="number" value="300000" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="font-medium text-slate-700">顧客獲得コスト (CAC)</label>
+                                    <input id="cac-input" type="number" value="80000" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                </div>
+                                <div class="text-center pt-2">
+                                    <p class="text-slate-600">LTV / CAC 比率 (目標: 3以上)</p>
+                                    <p id="ltv-cac-result" class="text-4xl font-bold">3.8</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 p-6 rounded-lg">
+                            <h4 class="font-semibold text-lg mb-4">SaaS Quick Ratio</h4>
+                             <p class="text-slate-600 mb-4">MRR分析シミュレーターの値から計算されます。</p>
+                            <div class="text-center">
+                                <p class="text-slate-600">Quick Ratio (目標: 4以上)</p>
+                                <p id="quick-ratio-result" class="text-4xl font-bold">0.0</p>
+                                <div class="mt-4 text-sm">
+                                    <p class="text-green-600">成長要因 (New + Exp): <span id="quick-ratio-gain">¥0</span></p>
+                                    <p class="text-slate-500">/</p>
+                                    <p class="text-red-600">損失要因 (Down + Churn): <span id="quick-ratio-loss">¥0</span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-800 text-white mt-16">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-4 text-center text-sm text-slate-400">
+            <p>このダッシュボードは、SaaS指標の理解を深めるための教育ツールです。</p>
+        </div>
+    </footer>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const formatCurrency = (value, unit = 10000) => `¥${(value * unit).toLocaleString()}`;
+    
+    const mrrAppState = { start: 1000, new: 150, expansion: 50, downgrade: 20, churn: 30 };
+    const nrrAppState = { start: 1000, expansion: 100, downgrade: 30, churn: 50 };
+    const ltvCacState = { ltv: 300000, cac: 80000 };
+
+    let mrrChart;
+
+    const calculateMRR = () => {
+        const netNew = mrrAppState.new + mrrAppState.expansion - mrrAppState.downgrade - mrrAppState.churn;
+        const ending = mrrAppState.start + netNew;
+        return { netNew, ending };
+    };
+    
+    const calculateNRR = () => {
+        const { start, expansion, downgrade, churn } = nrrAppState;
+        if (start === 0) return { nrr: 0, grr: 0 };
+        const nrr_ending = start + expansion - downgrade - churn;
+        const nrr = (nrr_ending / start) * 100;
+        const grr_ending = start - downgrade - churn;
+        const grr = (grr_ending / start) * 100;
+        return { nrr, grr };
+    };
+
+    const calculateQuickRatio = () => {
+        const gain = mrrAppState.new + mrrAppState.expansion;
+        const loss = mrrAppState.downgrade + mrrAppState.churn;
+        const ratio = loss > 0 ? gain / loss : (gain > 0 ? Infinity : 0);
+        return { gain, loss, ratio };
+    };
+    
+    const calculateLtvCac = () => {
+        const { ltv, cac } = ltvCacState;
+        return cac > 0 ? ltv / cac : Infinity;
+    };
+
+    function updateMRRUI() {
+        document.getElementById('mrr-start-value').textContent = formatCurrency(mrrAppState.start);
+        document.getElementById('mrr-new-value').textContent = `+${formatCurrency(mrrAppState.new)}`;
+        document.getElementById('mrr-expansion-value').textContent = `+${formatCurrency(mrrAppState.expansion)}`;
+        document.getElementById('mrr-downgrade-value').textContent = `-${formatCurrency(mrrAppState.downgrade)}`;
+        document.getElementById('mrr-churn-value').textContent = `-${formatCurrency(mrrAppState.churn)}`;
+
+        const { netNew, ending } = calculateMRR();
+        const netNewEl = document.getElementById('net-new-mrr');
+        netNewEl.textContent = formatCurrency(netNew);
+        netNewEl.className = `font-bold text-3xl my-1 ${netNew >= 0 ? 'text-green-600' : 'text-red-600'}`;
+        document.getElementById('ending-mrr').textContent = formatCurrency(ending);
+
+        updateMRRChart();
+        updateQuickRatioUI();
+    }
+
+    function updateMRRChart() {
+        const { netNew, ending } = calculateMRR();
+        const chartData = {
+            labels: ['月初MRR', 'New', 'Expansion', 'Downgrade', 'Churn', '月末MRR'],
+            datasets: [{
+                label: 'MRR変動 (万円)',
+                data: [
+                    [0, mrrAppState.start],
+                    [mrrAppState.start, mrrAppState.start + mrrAppState.new],
+                    [mrrAppState.start + mrrAppState.new, mrrAppState.start + mrrAppState.new + mrrAppState.expansion],
+                    [ending + mrrAppState.churn + mrrAppState.downgrade, ending + mrrAppState.churn],
+                    [ending + mrrAppState.churn, ending],
+                    [0, ending]
+                ],
+                backgroundColor: [
+                    'rgba(59, 130, 246, 0.7)',  // blue-500
+                    'rgba(34, 197, 94, 0.7)',   // green-500
+                    'rgba(16, 185, 129, 0.7)',  // emerald-500
+                    'rgba(239, 68, 68, 0.7)',   // red-500
+                    'rgba(239, 68, 68, 0.9)',   // red-500
+                    'rgba(37, 99, 235, 0.7)'    // blue-600
+                ],
+                barPercentage: 0.9, categoryPercentage: 0.9,
+            }]
+        };
+        if (mrrChart) {
+            mrrChart.data = chartData;
+            mrrChart.update();
+        } else {
+            const ctx = document.getElementById('mrrChart').getContext('2d');
+            mrrChart = new Chart(ctx, {
+                type: 'bar', data: chartData,
+                options: {
+                    responsive: true, maintainAspectRatio: false, indexAxis: 'x',
+                    scales: { x: { grid: { display: false } }, y: { beginAtZero: true, title: { display: true, text: 'MRR (万円)' } } },
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatCurrency(c.raw[1] - c.raw[0])}` } } }
+                }
+            });
+        }
+    }
+    
+    function updateNRRUI() {
+        document.getElementById('nrr-expansion-value').textContent = `+${formatCurrency(nrrAppState.expansion, 10000)}`;
+        document.getElementById('nrr-downgrade-value').textContent = `-${formatCurrency(nrrAppState.downgrade, 10000)}`;
+        document.getElementById('nrr-churn-value').textContent = `-${formatCurrency(nrrAppState.churn, 10000)}`;
+
+        const { nrr, grr } = calculateNRR();
+        document.getElementById('nrr-result').textContent = `${nrr.toFixed(1)}%`;
+        document.getElementById('grr-result').textContent = `${grr.toFixed(1)}%`;
+        
+        const nrrCommentEl = document.getElementById('nrr-comment');
+        if (nrr >= 110) nrrCommentEl.textContent = '優れた水準。資本効率が非常に高い。';
+        else if (nrr >= 100) nrrCommentEl.textContent = '健全な水準。ネガティブチャーン達成！';
+        else if (nrr >= 90) nrrCommentEl.textContent = '平均的な水準。改善の余地あり。';
+        else nrrCommentEl.textContent = '危険水域。収益基盤が蝕まれています。';
+        
+        const grrCommentEl = document.getElementById('grr-comment');
+        if (grr >= 95) grrCommentEl.textContent = '優れた維持力。顧客が定着しています。';
+        else if (grr >= 90) grrCommentEl.textContent = '健全な維持力。安定した基盤です。';
+        else grrCommentEl.textContent = '要注意。チャーン/ダウングレードの抑制が課題。';
+    }
+
+    function updateQuickRatioUI() {
+        const { gain, loss, ratio } = calculateQuickRatio();
+        document.getElementById('quick-ratio-gain').textContent = formatCurrency(gain);
+        document.getElementById('quick-ratio-loss').textContent = formatCurrency(loss);
+        document.getElementById('quick-ratio-result').textContent = isFinite(ratio) ? ratio.toFixed(1) : '∞';
+    }
+    
+    function updateLtvCacUI() {
+        const ratio = calculateLtvCac();
+        const resultEl = document.getElementById('ltv-cac-result');
+        resultEl.textContent = isFinite(ratio) ? ratio.toFixed(1) : '∞';
+        resultEl.className = `text-4xl font-bold ${ratio >= 3 ? 'text-green-600' : 'text-red-600'}`;
+    }
+
+    function setupEventListeners() {
+        ['mrr-start', 'mrr-new', 'mrr-expansion', 'mrr-downgrade', 'mrr-churn'].forEach(id => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                mrrAppState[id.split('-')[1]] = Number(e.target.value);
+                updateMRRUI();
+            });
+        });
+
+        ['nrr-expansion', 'nrr-downgrade', 'nrr-churn'].forEach(id => {
+            document.getElementById(id).addEventListener('input', (e) => {
+                nrrAppState[id.split('-')[1]] = Number(e.target.value);
+                updateNRRUI();
+            });
+        });
+        
+        document.getElementById('ltv-input').addEventListener('input', e => { ltvCacState.ltv = Number(e.target.value); updateLtvCacUI(); });
+        document.getElementById('cac-input').addEventListener('input', e => { ltvCacState.cac = Number(e.target.value); updateLtvCacUI(); });
+
+        const tabs = document.querySelectorAll('.tab');
+        const tabContents = document.querySelectorAll('.tab-content');
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                const target = tab.getAttribute('data-tab');
+                tabContents.forEach(c => c.classList.remove('active'));
+                document.getElementById(`tab-${target}`).classList.add('active');
+            });
+        });
+
+        const flywheel = document.getElementById('flywheel-viz');
+        const flywheelComment = document.getElementById('flywheel-comment');
+        document.getElementById('flywheel-high-btn').addEventListener('click', () => {
+            flywheel.classList.remove('flywheel-slow');
+            flywheel.classList.add('flywheel-fast');
+            flywheelComment.textContent = '好循環が生まれ、成長が加速します！';
+            flywheelComment.className = 'mt-4 text-center font-semibold text-lg text-green-600';
+        });
+        document.getElementById('flywheel-low-btn').addEventListener('click', () => {
+            flywheel.classList.remove('flywheel-fast');
+            flywheel.classList.add('flywheel-slow');
+            flywheelComment.textContent = '成長が停滞し、悪循環に陥ります。';
+            flywheelComment.className = 'mt-4 text-center font-semibold text-lg text-red-600';
+        });
+
+        const navLinks = document.querySelectorAll('.nav-link');
+        const sections = document.querySelectorAll('section');
+        window.addEventListener('scroll', () => {
+            let current = '';
+            sections.forEach(section => {
+                if (pageYOffset >= section.offsetTop - 80) {
+                    current = section.getAttribute('id');
+                }
+            });
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href').includes(current)) {
+                    link.classList.add('active');
+                }
+            });
+        });
+    }
+
+    updateMRRUI();
+    updateNRRUI();
+    updateLtvCacUI();
+    setupEventListeners();
+});
+</script>
+</body>
+</html>
